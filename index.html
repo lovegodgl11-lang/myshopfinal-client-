@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en" class=""><head><script>window.livecodes = window.livecodes || {};</script><title>Untitled Project</title><meta name="title" content="Untitled Project"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="stylesheet" href="./style.css"><script src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.js" async=""></script><script type="importmap">{
+  "imports": {
+    "@google/genai": "https://esm.run/@google/genai"
+  }
+}</script></head><body>
+
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Portal - Navrose Stitching Point</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        :root { --bg: #f3f4f6; --text: #1f2937; --primary: #4f46e5; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .container { max-width: 900px; width: 100%; }
+        .form-input {
+            width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem;
+            font-size: 1rem; line-height: 1.5rem; transition: all 0.2s;
+        }
+        .form-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+        .btn { padding: 0.75rem 1.5rem; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: #4338ca; }
+        .hidden { display: none !important; }
+
+        /* Chat styles */
+        .chat-container { display: flex; flex-direction: column; height: 60vh; border: 1px solid #e5e7eb; border-radius: 0.75rem; overflow: hidden; }
+        .chat-messages { flex-grow: 1; overflow-y: auto; padding: 1rem; background: #f9fafb; }
+        .chat-message { max-width: 80%; padding: 0.5rem 1rem; border-radius: 1rem; margin-bottom: 0.5rem; word-wrap: break-word; }
+        .chat-message.user { background: var(--primary); color: white; margin-left: auto; border-bottom-right-radius: 0.25rem; }
+        .chat-message.bot { background: #e5e7eb; color: #374151; margin-right: auto; border-bottom-left-radius: 0.25rem; }
+        .chat-input-area { display: flex; padding: 1rem; border-top: 1px solid #e5e7eb; background: white; }
+        .typing-indicator { font-style: italic; color: #6b7280; }
+        .tab-button { padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer; }
+        .tab-button.active { background-color: #e0e7ff; color: var(--primary); font-weight: 600; }
+        @media print {
+          body * { visibility: hidden; }
+          #print-area-client, #print-area-client * { visibility: visible; }
+          #print-area-client { position: absolute; left: 0; top: 0; width: 100%; }
+        }
+    </style>
+    
+
+
+    <div id="client-app" class="container">
+        <!-- Login View -->
+        <div id="login-view" class="bg-white p-8 rounded-2xl shadow-lg text-center">
+            <h1 class="text-3xl font-bold mb-2">Navrose Stitching Point</h1>
+            <p class="text-gray-600 mb-6">Welcome to your Client Portal</p>
+            <form id="login-form">
+                <label for="mobile-login" class="block text-left font-medium mb-1">Enter your Mobile Number to login</label>
+                <input type="tel" id="mobile-login" class="form-input text-lg" placeholder="e.g., 9876543210" required="">
+                <button type="submit" class="btn btn-primary w-full mt-4">Login / Sign Up</button>
+            </form>
+        </div>
+
+        <!-- Appointment View -->
+        <div id="appointment-view" class="hidden bg-white p-8 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-2">Book an Appointment</h2>
+            <p class="text-gray-600 mb-6">We couldn't find your number. Please provide your details to book an appointment.</p>
+            <form id="appointment-form" class="space-y-4">
+                <div><label class="font-medium">Name</label><input type="text" id="appt-name" class="form-input" required=""></div>
+                <div><label class="font-medium">Mobile</label><input type="tel" id="appt-mobile" class="form-input" required="" readonly=""></div>
+                <div><label class="font-medium">Address (Optional)</label><input type="text" id="appt-address" class="form-input"></div>
+                <div><label class="font-medium">Message</label><textarea id="appt-message" class="form-input" rows="3" required="" placeholder="What would you like to get stitched or altered?"></textarea></div>
+                <div class="flex gap-4">
+                  <button type="submit" class="btn btn-primary flex-grow">Submit Request</button>
+                  <button type="button" id="back-to-login" class="btn bg-gray-200">Back</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Dashboard View -->
+        <div id="dashboard-view" class="hidden bg-white p-8 rounded-2xl shadow-lg">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold">Welcome, <span id="customer-name-display"></span>!</h2>
+                    <p class="text-gray-500">Here's your personal dashboard.</p>
+                </div>
+                <button id="logout-btn" class="btn bg-red-500 text-white hover:bg-red-600">Logout</button>
+            </div>
+            
+            <div class="border-b border-gray-200 mb-4">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button id="tab-orders" class="tab-button active">My Orders</button>
+                    <button id="tab-chat" class="tab-button">AI Chat Support</button>
+                </nav>
+            </div>
+
+            <div id="orders-content"></div>
+            <div id="chat-content" class="hidden">
+              <div class="chat-container">
+                  <div id="chat-messages" class="chat-messages">
+                      <div class="chat-message bot">Hello! I am your AI assistant. How can I help you with your orders today?</div>
+                  </div>
+                  <div class="chat-input-area">
+                      <input type="text" id="chat-input" class="form-input flex-grow" placeholder="Ask about your orders...">
+                      <button id="send-chat-btn" class="btn btn-primary ml-2">Send</button>
+                  </div>
+              </div>
+            </div>
+        </div>
+    </div>
+    <div id="print-area-client" aria-hidden="true"></div>
+
+    <script type="module">
+        import { GoogleGenAI } from "@google/genai";
+
+        const loginView = document.getElementById('login-view');
+        const appointmentView = document.getElementById('appointment-view');
+        const dashboardView = document.getElementById('dashboard-view');
+
+        let customerData = [];
+        let orders = [];
+        let reminders = [];
+        let currentCustomer = null;
+        let ai = null;
+        let chat = null;
+
+        function initAi() {
+            try {
+                if(process.env.API_KEY) {
+                    ai = new GoogleGenAI({apiKey: process.env.API_KEY});
+                }
+            } catch (e) {
+                console.error("Gemini API Key not found. Chatbot will be disabled.", e);
+            }
+        }
+
+        function loadData() {
+            customerData = JSON.parse(localStorage.getItem('tailorCustomerData')) || [];
+            orders = JSON.parse(localStorage.getItem('tailorOrders')) || [];
+            reminders = JSON.parse(localStorage.getItem('tailorReminders')) || [];
+        }
+
+        function showView(view) {
+            loginView.classList.add('hidden');
+            appointmentView.classList.add('hidden');
+            dashboardView.classList.add('hidden');
+            view.classList.remove('hidden');
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const mobile = document.getElementById('mobile-login').value.trim();
+            if (!mobile) return;
+            
+            loadData();
+            const foundCustomer = customerData.find(c => c.mobile === mobile);
+            
+            if (foundCustomer) {
+                currentCustomer = foundCustomer;
+                sessionStorage.setItem('loggedInCustomerMobile', mobile);
+                renderDashboard();
+                showView(dashboardView);
+            } else {
+                renderAppointmentForm(mobile);
+                showView(appointmentView);
+            }
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('loggedInCustomerMobile');
+            currentCustomer = null;
+            showView(loginView);
+        }
+
+        function renderAppointmentForm(mobile) {
+            document.getElementById('appt-mobile').value = mobile;
+        }
+
+        function handleAppointmentSubmit(e) {
+            e.preventDefault();
+            const newReminder = {
+                id: Date.now(),
+                text: `New appointment request: ${document.getElementById('appt-name').value} (${document.getElementById('appt-mobile').value}). Message: ${document.getElementById('appt-message').value}`,
+                date: new Date().toISOString(),
+                completed: false
+            };
+            reminders.push(newReminder);
+            localStorage.setItem('tailorReminders', JSON.stringify(reminders));
+            
+            appointmentView.innerHTML = `<div class="text-center">
+                <h2 class="text-2xl font-bold text-green-600 mb-2">Request Submitted!</h2>
+                <p>Thank you! We have received your request and will contact you shortly.</p>
+                <button onclick="window.location.reload()" class="btn btn-primary mt-4">OK</button>
+            </div>`;
+        }
+        
+        function formatDateLocal(isoDate) {
+            if(!isoDate) return 'N/A';
+            const d = new Date(isoDate);
+            return isNaN(d) ? isoDate : d.toLocaleDateString();
+        }
+
+        function renderDashboard() {
+            document.getElementById('customer-name-display').textContent = escapeHtml(currentCustomer.name);
+            const customerOrders = orders.filter(o => o.customerMobile === currentCustomer.mobile).sort((a,b)=> b.id - a.id);
+            
+            let ordersHtml = `<h3 class="text-xl font-semibold mb-4">Your Orders</h3>`;
+            if (customerOrders.length === 0) {
+                ordersHtml += `<p class="text-gray-500">You have no orders yet.</p>`;
+            } else {
+                ordersHtml += `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Order ID</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Details</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Paid</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Balance</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                `;
+                customerOrders.forEach(order => {
+                    const totalCharges = order.type === 'stitching' ? (order.items || []).reduce((s,i)=>s+(parseFloat(i.charges)||0),0) : (parseFloat(order.charges)||0);
+                    const received = order.receivedPayment || 0;
+                    const balance = Math.max(0, totalCharges - received);
+                    const items = order.type === 'stitching' ? (order.items || []).map(i => i.item).join(', ') : order.description;
+                    ordersHtml += `
+                        <tr>
+                            <td class="px-4 py-3">${order.orderNumber}</td>
+                            <td class="px-4 py-3">${escapeHtml(items)}</td>
+                            <td class="px-4 py-3">₹${totalCharges.toFixed(2)}</td>
+                            <td class="px-4 py-3">₹${received.toFixed(2)}</td>
+                            <td class="px-4 py-3 font-semibold">₹${balance.toFixed(2)}</td>
+                            <td class="px-4 py-3"><span class="px-2 py-1 text-xs font-medium rounded-full ${order.status === 'Completed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}">${order.status}</span></td>
+                            <td class="px-4 py-3"><button onclick="window.printClientBill(${order.id})" class="text-indigo-600 hover:underline">View Bill</button></td>
+                        </tr>
+                    `;
+                });
+                ordersHtml += `</tbody></table></div>`;
+            }
+            document.getElementById('orders-content').innerHTML = ordersHtml;
+        }
+
+        async function handleSendMessage() {
+            if (!ai) {
+                alert("AI Chat Support is currently unavailable. Please check the API key configuration.");
+                return;
+            }
+            const chatInput = document.getElementById('chat-input');
+            const message = chatInput.value.trim();
+            if (!message) return;
+
+            addMessageToChat(message, 'user');
+            chatInput.value = '';
+            
+            const messagesContainer = document.getElementById('chat-messages');
+            const typingIndicator = document.createElement('div');
+            typingIndicator.className = 'chat-message bot typing-indicator';
+            typingIndicator.textContent = 'Assistant is typing...';
+            messagesContainer.appendChild(typingIndicator);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            try {
+                const customerOrders = orders.filter(o => o.customerMobile === currentCustomer.mobile);
+                const context = {
+                    customer: { name: currentCustomer.name, mobile: currentCustomer.mobile },
+                    orders: customerOrders.map(o => ({
+                        orderNumber: o.orderNumber,
+                        status: o.status,
+                        items: o.type === 'stitching' ? (o.items || []).map(i => ({ name: i.item, charges: i.charges, pickupDate: i.pickupDate })) : o.description,
+                        totalCharges: o.type === 'stitching' ? (o.items || []).reduce((s,i)=>s+(parseFloat(i.charges)||0),0) : (parseFloat(o.charges)||0),
+                        paid: o.receivedPayment || 0,
+                        balance: Math.max(0, (o.type === 'stitching' ? (o.items || []).reduce((s,i)=>s+(parseFloat(i.charges)||0),0) : (parseFloat(o.charges)||0)) - (o.receivedPayment || 0))
+                    }))
+                };
+
+                if (!chat) {
+                    const systemInstruction = `You are a friendly and helpful customer support assistant for 'Navrose Stitching Point', a tailor shop. You must answer the customer's questions based ONLY on the data provided in their record. Do not make up any information. Be concise and clear. If you don't know the answer from the data, say that you cannot find the information in their record. Today's date is ${new Date().toLocaleDateString()}. Customer's Record: ${JSON.stringify(context)}`;
+                    chat = ai.chats.create({ 
+                        model: 'gemini-2.5-flash',
+                        config: { systemInstruction }
+                    });
+                }
+                
+                const response = await chat.sendMessage({ message });
+
+                typingIndicator.remove();
+                addMessageToChat(response.text, 'bot');
+            } catch (error) {
+                console.error('Gemini API error:', error);
+                typingIndicator.remove();
+                addMessageToChat('Sorry, I encountered an error. Please try again later.', 'bot');
+            }
+        }
+        
+        function addMessageToChat(text, sender) {
+            const messagesContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `chat-message ${sender}`;
+            messageDiv.textContent = text;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        window.printClientBill = function(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+            const printArea = document.getElementById('print-area-client');
+            let totalCharges = 0;
+            let itemsHtml = '';
+
+            if (order.type === 'stitching') {
+                totalCharges = order.items.reduce((sum, item) => sum + (parseFloat(item.charges) || 0), 0);
+                itemsHtml = order.items.map(item => `<tr><td>${escapeHtml(item.item)}</td><td>1</td><td>₹${(parseFloat(item.charges) || 0).toFixed(2)}</td></tr>`).join('');
+            } else {
+                totalCharges = parseFloat(order.charges) || 0;
+                itemsHtml = `<tr><td>${escapeHtml(order.description)}</td><td>1</td><td>₹${totalCharges.toFixed(2)}</td></tr>`;
+            }
+
+            const received = order.receivedPayment || 0;
+            const balance = Math.max(0, totalCharges - received);
+
+            printArea.innerHTML = `
+                <div style="font-family: sans-serif; border: 1px solid #000; padding: 20px; max-width: 800px; margin: 2rem auto;">
+                    <h1 style="text-align: center; margin-bottom: 20px;">Navrose Stitching Point</h1>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                        <div><strong>Order #:</strong> ${order.orderNumber}</div>
+                        <div><strong>Date:</strong> ${formatDateLocal(order.bookingDate)}</div>
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <strong>Customer:</strong> ${escapeHtml(order.customerName)}<br>
+                        <strong>Mobile:</strong> ${escapeHtml(order.customerMobile)}
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead><tr>
+                            <th style="border: 1px solid #000; padding: 8px;">Item/Description</th>
+                            <th style="border: 1px solid #000; padding: 8px;">Qty</th>
+                            <th style="border: 1px solid #000; padding: 8px;">Amount</th>
+                        </tr></thead>
+                        <tbody>${itemsHtml}</tbody>
+                        <tfoot>
+                            <tr><td colspan="2" style="text-align: right; padding: 8px;"><strong>Total:</strong></td><td style="border: 1px solid #000; padding: 8px;"><strong>₹${totalCharges.toFixed(2)}</strong></td></tr>
+                            <tr><td colspan="2" style="text-align: right; padding: 8px;"><strong>Paid:</strong></td><td style="border: 1px solid #000; padding: 8px;">₹${received.toFixed(2)}</td></tr>
+                            <tr><td colspan="2" style="text-align: right; padding: 8px;"><strong>Balance Due:</strong></td><td style="border: 1px solid #000; padding: 8px;"><strong>₹${balance.toFixed(2)}</strong></td></tr>
+                        </tfoot>
+                    </table>
+                </div>`;
+            window.print();
+            printArea.innerHTML = '';
+        }
+
+        // Event Listeners
+        document.getElementById('login-form').addEventListener('submit', handleLogin);
+        document.getElementById('appointment-form').addEventListener('submit', handleAppointmentSubmit);
+        document.getElementById('logout-btn').addEventListener('click', handleLogout);
+        document.getElementById('back-to-login').addEventListener('click', () => showView(loginView));
+
+        document.getElementById('tab-orders').addEventListener('click', () => {
+          document.getElementById('orders-content').classList.remove('hidden');
+          document.getElementById('chat-content').classList.add('hidden');
+          document.getElementById('tab-orders').classList.add('active');
+          document.getElementById('tab-chat').classList.remove('active');
+        });
+
+        document.getElementById('tab-chat').addEventListener('click', () => {
+          document.getElementById('chat-content').classList.remove('hidden');
+          document.getElementById('orders-content').classList.add('hidden');
+          document.getElementById('tab-chat').classList.add('active');
+          document.getElementById('tab-orders').classList.remove('active');
+        });
+
+        document.getElementById('send-chat-btn').addEventListener('click', handleSendMessage);
+        document.getElementById('chat-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSendMessage();
+            }
+        });
+
+        // Initial Load
+        document.addEventListener('DOMContentLoaded', () => {
+            initAi();
+            const loggedInMobile = sessionStorage.getItem('loggedInCustomerMobile');
+            if (loggedInMobile) {
+                loadData();
+                currentCustomer = customerData.find(c => c.mobile === loggedInMobile);
+                if (currentCustomer) {
+                    renderDashboard();
+                    showView(dashboardView);
+                } else {
+                    showView(loginView);
+                }
+            } else {
+                showView(loginView);
+            }
+        });
+    </script>
+
+
+<script src="./script.js"></script></body></html>
